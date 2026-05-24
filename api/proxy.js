@@ -1,6 +1,6 @@
 const https = require('https');
 
-const APPS_SCRIPT = 'https://script.google.com/macros/s/AKfycbyy1bXV0iKPXb6QhK22nDT1TNp1YBf4yv7Pr2kFIcLmbh59RerG-ctDIzXZb3rvdz5E/exec';
+const APPS_SCRIPT = 'https://script.google.com/macros/s/AKfycbyvXWHdX-CbXFK3eul3mOyqeAVb9rrtI1Sh4retcFomAWwqP04Vke-l46PyBBcOp8zf/exec';
 function httpsGet(url) {
   return new Promise((resolve, reject) => {
     https.get(url, { headers: { 'User-Agent': 'node' } }, (res) => {

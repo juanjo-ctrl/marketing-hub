@@ -1,3 +1,5 @@
+const fetch = require('node-fetch');
+
 const APPS_SCRIPT = 'https://script.google.com/macros/s/AKfycbyROVUbwA6qFKGWai3RJZSBxuhE7CfgYPon0uRhDIkIcCZqiMXX0OZT1aSf43BKT1LVzQ/exec';
 
 module.exports = async function handler(req, res) {
@@ -19,7 +21,6 @@ module.exports = async function handler(req, res) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(req.body),
-        redirect: 'follow',
       });
       const data = await r.json();
       return res.status(200).json(data);

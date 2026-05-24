@@ -1,4 +1,4 @@
-const API = 'https://script.google.com/macros/s/AKfycbyROVUbwA6qFKGWai3RVMDrBSE8E0Y_RoeAvSL_l_4-VM02k2Ua4vYHO19xiAtbK8pI/exec';
+const API = '/api/proxy';
 
 export async function getSheet(sheet) {
   const res = await fetch(`${API}?sheet=${sheet}`, {

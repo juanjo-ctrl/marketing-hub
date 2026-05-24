@@ -1,6 +1,6 @@
 const fetch = require('node-fetch');
 
-const APPS_SCRIPT = 'https://script.google.com/macros/s/AKfycbyROVUbwA6qFKGWai3RVMDrBFSE8E0Y_RoeAvSL_l_4-VM02k2Ua4vYHO19xiAtbK8pI/exec';
+const APPS_SCRIPT = 'https://script.google.com/macros/s/AKfycbwLTHMy8ZGzP9HgT1uwaysftXRf80-RknMPrreCpa6QPUrpXWkj08qXwS83kEvmMKY/exec';
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -23,9 +23,4 @@ module.exports = async function handler(req, res) {
         body: JSON.stringify(req.body),
       });
       const data = await r.json();
-      return res.status(200).json(data);
-    }
-  } catch (err) {
-    return res.status(500).json({ error: err.message });
-  }
-};
+      return res.status(200).jso

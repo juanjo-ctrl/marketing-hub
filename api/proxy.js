@@ -1,6 +1,44 @@
-const fetch = require('node-fetch');
+const https = require('https');
 
 const APPS_SCRIPT = 'https://script.google.com/macros/s/AKfycbwLTHMy8ZGzP9HgT1uwaysftXRf80-RknMPrreCpa6QPUrpXWkj08qXwS83kEvmMKY/exec';
+
+function httpsGet(url) {
+  return new Promise((resolve, reject) => {
+    https.get(url, { headers: { 'User-Agent': 'node' } }, (res) => {
+      let data = '';
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        return httpsGet(res.headers.location).then(resolve).catch(reject);
+      }
+      res.on('data', chunk => data += chunk);
+      res.on('end', () => resolve(data));
+    }).on('error', reject);
+  });
+}
+
+function httpsPost(url, body) {
+  return new Promise((resolve, reject) => {
+    const data = JSON.stringify(body);
+    const options = {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(data),
+        'User-Agent': 'node',
+      },
+    };
+    const req = https.request(url, options, (res) => {
+      let result = '';
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        return httpsPost(res.headers.location, body).then(resolve).catch(reject);
+      }
+      res.on('data', chunk => result += chunk);
+      res.on('end', () => resolve(result));
+    });
+    req.on('error', reject);
+    req.write(data);
+    req.end();
+  });
+}
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -11,16 +49,17 @@ module.exports = async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const { sheet } = req.query;
-      const r = await fetch(`${APPS_SCRIPT}?sheet=${sheet}`);
-      const data = await r.json();
+      const text = await httpsGet(`${APPS_SCRIPT}?sheet=${sheet}`);
+      const data = JSON.parse(text);
       return res.status(200).json(data);
     }
 
     if (req.method === 'POST') {
-      const r = await fetch(APPS_SCRIPT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(req.body),
-      });
-      const data = await r.json();
-      return res.status(200).jso
+      const text = await httpsPost(APPS_SCRIPT, req.body);
+      const data = JSON.parse(text);
+      return res.status(200).json(data);
+    }
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+};

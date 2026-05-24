@@ -1,6 +1,6 @@
 const fetch = require('node-fetch');
 
-const APPS_SCRIPT = 'https://script.google.com/macros/s/AKfycbyROVUbwA6qFKGWai3RJZSBxuhE7CfgYPon0uRhDIkIcCZqiMXX0OZT1aSf43BKT1LVzQ/exec';
+const APPS_SCRIPT = 'https://script.google.com/macros/s/AKfycbyROVUbwA6qFKGWai3RVMDrBFSE8E0Y_RoeAvSL_l_4-VM02k2Ua4vYHO19xiAtbK8pI/exec';
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');

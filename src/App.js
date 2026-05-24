@@ -550,34 +550,318 @@ export default function MarketingHub() {
   );
 
   // ── TAREAS ────────────────────────────────────────────────────────────────
+ // ─────────────────────────────────────────────────────────────────────────────
+// INSTRUCCIONES:
+// En tu App.js, busca el bloque que empieza con:
+//   const TareasView = () => {
+// y termina con el cierre de esa función (el último }; antes de EquipoView).
+// Reemplaza TODO ese bloque con el código de abajo.
+// ─────────────────────────────────────────────────────────────────────────────
+
   const TareasView = () => {
-    const recurrents = visibleTasks.filter(t => t.recurrent);
-    const oneOff = visibleTasks.filter(t => !t.recurrent);
-    const byRec = {};
-    recurrents.forEach(t => { if (!byRec[t.recurrence]) byRec[t.recurrence] = []; byRec[t.recurrence].push(t); });
+    // Pestaña activa: id del usuario
+    const [activeUserId, setActiveUserId] = useState(currentUser.id);
+    const [showNewTask, setShowNewTask] = useState(false);
+    const [showArchived, setShowArchived] = useState(false);
+    const [showAll, setShowAll] = useState(false);
+
+    // Usuarios visibles como pestañas
+    const tabUsers = isAdmin ? users : users.filter(u => u.id === currentUser.id);
+    const activeTabUser = tabUsers.find(u => u.id === activeUserId) || tabUsers[0];
+
+    // Periodicidad: ¿toca hoy esta tarea?
+    const todayStr = today();
+    const todayDate = new Date();
+    const dowToday = todayDate.getDay();       // 0=Dom … 6=Sab
+    const domToday = todayDate.getDate();      // 1-31
+
+    const DAY_MAP = { lunes:1, martes:2, miercoles:3, jueves:4, viernes:5 };
+
+    function tocaHoy(task) {
+      if (task.taskStatus === "hecho") return false;
+      if (!task.recurrent) {
+        // tarea puntual: mostrar si dueDate >= hoy o no tiene fecha
+        return !task.dueDate || task.dueDate >= todayStr;
+      }
+      const rec = task.recurrence;
+      if (rec === "mensual")    return domToday === 1;
+      if (rec === "quincenal")  return domToday === 1 || domToday === 15;
+      if (DAY_MAP[rec] !== undefined) return DAY_MAP[rec] === dowToday;
+      return true;
+    }
+
+    // Tareas del usuario en la pestaña activa
+    const allUserTasks = visibleTasks.filter(t => t.assigned === activeTabUser?.name);
+    const archivedTasks = allUserTasks.filter(t => t.taskStatus === "hecho");
+    const activeTasks   = allUserTasks.filter(t => t.taskStatus !== "hecho");
+    const todayTasks    = activeTasks.filter(tocaHoy);
+    const displayTasks  = showAll ? activeTasks : todayTasks;
+
+    // Contadores para badge en pestaña
+    const pendingCount = (uid) => {
+      const uname = users.find(u => u.id === uid)?.name;
+      return visibleTasks.filter(t =>
+        t.assigned === uname &&
+        t.taskStatus !== "hecho" &&
+        tocaHoy(t)
+      ).length;
+    };
+
+    // Semáforo visual
+    const SEMAFORO = {
+      sin_hacer:  { color: "#ef4444", label: "Sin hacer"  },
+      en_tramite: { color: "#f59e0b", label: "En trámite" },
+      hecho:      { color: "#22c55e", label: "Hecho"      },
+    };
+
+    const SemaforoInline = ({ status, taskId }) => (
+      <div style={{ display: "flex", gap: 5, alignItems: "center" }}>
+        {Object.entries(SEMAFORO).map(([key, cfg]) => (
+          <button
+            key={key}
+            title={cfg.label}
+            onClick={() => setTaskStatus(taskId, key)}
+            style={{
+              width:  status === key ? 16 : 10,
+              height: status === key ? 16 : 10,
+              borderRadius: "50%",
+              background: cfg.color,
+              border: status === key ? `2px solid ${cfg.color}` : "2px solid #e5e7eb",
+              opacity: status === key ? 1 : 0.3,
+              cursor: "pointer",
+              padding: 0,
+              flexShrink: 0,
+              transition: "all 0.15s",
+            }}
+          />
+        ))}
+      </div>
+    );
+
+    // Tarjeta de tarea
+    const HubTaskCard = ({ task }) => {
+      const [expanded, setExpanded] = useState(false);
+      const canEdit = isAdmin || task.assigned === currentUser.name;
+      const scfg = SEMAFORO[task.taskStatus] || SEMAFORO.sin_hacer;
+
+      return (
+        <div style={{
+          background: C.bg,
+          border: `1px solid ${C.border}`,
+          borderLeft: `4px solid ${scfg.color}`,
+          borderRadius: 10,
+          marginBottom: 8,
+          overflow: "hidden",
+        }}>
+          {/* Fila principal */}
+          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 14px" }}>
+            {/* Checkbox */}
+            <input
+              type="checkbox"
+              checked={task.taskStatus === "hecho"}
+              disabled={!canEdit}
+              onChange={e => setTaskStatus(task.id, e.target.checked ? "hecho" : "sin_hacer")}
+              style={{ width: 17, height: 17, accentColor: "#22c55e", cursor: canEdit ? "pointer" : "default", flexShrink: 0 }}
+            />
+
+            {/* Título */}
+            <span
+              onClick={() => setExpanded(e => !e)}
+              style={{
+                flex: 1,
+                fontSize: 14,
+                fontWeight: 600,
+                color: task.taskStatus === "hecho" ? C.textLight : C.text,
+                textDecoration: task.taskStatus === "hecho" ? "line-through" : "none",
+                cursor: "pointer",
+              }}
+            >
+              {task.title}
+            </span>
+
+            {/* Semáforo */}
+            {canEdit && <SemaforoInline status={task.taskStatus} taskId={task.id} />}
+
+            {/* Badge recurrencia */}
+            <span style={{
+              fontSize: 10, color: C.textLight,
+              background: C.surfaceAlt, border: `1px solid ${C.border}`,
+              borderRadius: 99, padding: "2px 7px", whiteSpace: "nowrap",
+            }}>
+              {task.recurrent ? (RECURRENCE_LABELS[task.recurrence] || task.recurrence) : (task.dueDate || "Puntual")}
+            </span>
+
+            {/* Expandir */}
+            <button
+              onClick={() => setExpanded(e => !e)}
+              style={{ background: "none", border: "none", cursor: "pointer", color: C.textLight, fontSize: 14, padding: 0 }}
+            >
+              {expanded ? "▲" : "▼"}
+            </button>
+          </div>
+
+          {/* Cuerpo expandido */}
+          {expanded && (
+            <div style={{ padding: "0 14px 13px", borderTop: `1px solid ${C.border}` }}>
+              <div style={{ paddingTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
+                {task.notes && (
+                  <p style={{ margin: 0, fontSize: 13, color: C.textMid }}>
+                    📝 {task.notes}
+                  </p>
+                )}
+                {task.driveUrl && (
+                  <a href={task.driveUrl} target="_blank" rel="noreferrer"
+                    style={{ fontSize: 13, color: "#3b82f6", wordBreak: "break-all" }}>
+                    🔗 {task.driveUrl}
+                  </a>
+                )}
+                {clientName(task.clientId) !== "—" && (
+                  <span style={{ fontSize: 12, color: C.textMid }}>
+                    👤 Cliente: <strong>{clientName(task.clientId)}</strong>
+                  </span>
+                )}
+                {canEdit && (
+                  <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+                    <button onClick={() => setModal(`editTask:${task.id}`)} style={{ ...btnS, fontSize: 12, padding: "5px 12px" }}>✏ Editar</button>
+                    {isAdmin && (
+                      <button onClick={() => deleteTask(task.id)} style={{ ...btnD, fontSize: 12, padding: "5px 12px" }}>✕ Eliminar</button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    };
+
     return (
       <div>
-        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 20 }}>
-          <button onClick={() => setModal("newTask")} style={{ ...btnP, padding: isMobile ? "10px 16px" : "9px 18px" }}>+ Nueva tarea</button>
+        {/* Pestañas por usuario */}
+        <div style={{
+          display: "flex", gap: 4, marginBottom: 20,
+          background: C.bg, borderRadius: 12, padding: 4,
+          border: `1px solid ${C.border}`, overflowX: "auto",
+        }}>
+          {tabUsers.map(u => {
+            const pending = pendingCount(u.id);
+            const active = activeUserId === u.id;
+            return (
+              <button
+                key={u.id}
+                onClick={() => setActiveUserId(u.id)}
+                style={{
+                  flexShrink: 0,
+                  padding: "8px 16px",
+                  borderRadius: 8, border: "none",
+                  cursor: "pointer",
+                  fontSize: 13, fontWeight: active ? 700 : 500,
+                  color: active ? "#fff" : C.textMid,
+                  background: active ? C.black : "transparent",
+                  transition: "all 0.15s",
+                  display: "flex", alignItems: "center", gap: 6,
+                  fontFamily: "inherit",
+                }}
+              >
+                {u.name}
+                {pending > 0 && (
+                  <span style={{
+                    background: active ? "rgba(255,255,255,0.25)" : "#ef4444",
+                    color: "#fff", borderRadius: 10,
+                    fontSize: 11, padding: "1px 6px", fontWeight: 700,
+                  }}>
+                    {pending}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
-        {Object.keys(byRec).length > 0 && (
-          <div style={{ marginBottom: 32 }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: C.text, letterSpacing: "0.07em", textTransform: "uppercase", marginBottom: 14 }}>🔁 Tareas recurrentes</div>
-            {Object.entries(byRec).map(([rec, tks]) => (
-              <div key={rec} style={{ marginBottom: 20 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: C.textMid, letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 8, paddingLeft: 4 }}>{RECURRENCE_LABELS[rec]}</div>
-                {tks.map(t => <TaskCard key={t.id} task={t} />)}
+
+        {/* Barra de acciones */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 8 }}>
+          {/* Stats semáforo */}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {Object.entries(SEMAFORO).map(([key, cfg]) => {
+              const n = allUserTasks.filter(t => t.taskStatus === key).length;
+              return (
+                <div key={key} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: cfg.color, fontWeight: 700 }}>
+                  <div style={{ width: 9, height: 9, borderRadius: "50%", background: cfg.color }} />
+                  {n} {cfg.label}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Botones */}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              onClick={() => setShowAll(s => !s)}
+              style={{ ...btnS, fontSize: 12, padding: "7px 12px", color: showAll ? C.text : C.textMid }}
+            >
+              {showAll ? "📋 Todas" : "📅 Solo hoy"}
+            </button>
+            <button
+              onClick={() => setShowArchived(true)}
+              style={{ ...btnS, fontSize: 12, padding: "7px 12px" }}
+            >
+              🗄 Hechas ({archivedTasks.length})
+            </button>
+            {(isAdmin || activeUserId === currentUser.id) && (
+              <button onClick={() => setShowNewTask(true)} style={{ ...btnP, fontSize: 12, padding: "7px 14px" }}>
+                + Nueva tarea
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Lista de tareas */}
+        {displayTasks.length === 0 ? (
+          <div style={{ textAlign: "center", color: C.textLight, padding: "48px 0" }}>
+            <div style={{ fontSize: 36, marginBottom: 8 }}>✅</div>
+            <div style={{ fontSize: 14 }}>
+              {showAll ? "No hay tareas activas" : "No hay tareas para hoy"}
+            </div>
+          </div>
+        ) : (
+          displayTasks.map(t => <HubTaskCard key={t.id} task={t} />)
+        )}
+
+        {/* Modal nueva tarea */}
+        {showNewTask && (
+          <Modal title="Nueva tarea" onClose={() => setShowNewTask(false)}>
+            <TaskForm
+              clients={visibleClients}
+              users={users}
+              currentUser={isAdmin ? { ...currentUser, name: activeTabUser?.name } : currentUser}
+              onSave={async (form) => {
+                await addTask({ ...form, assigned: isAdmin ? activeTabUser?.name : currentUser.name });
+                setShowNewTask(false);
+              }}
+              onClose={() => setShowNewTask(false)}
+            />
+          </Modal>
+        )}
+
+        {/* Modal tareas hechas */}
+        {showArchived && (
+          <Modal title="🗄 Tareas completadas" onClose={() => setShowArchived(false)}>
+            {archivedTasks.length === 0 ? (
+              <div style={{ textAlign: "center", color: C.textLight, padding: 32 }}>No hay tareas completadas</div>
+            ) : archivedTasks.map(t => (
+              <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 0", borderBottom: `1px solid ${C.border}` }}>
+                <span style={{ flex: 1, fontSize: 13, color: C.textLight, textDecoration: "line-through" }}>{t.title}</span>
+                <span style={{ fontSize: 12, color: C.textLight }}>{t.dueDate}</span>
+                <button
+                  onClick={() => setTaskStatus(t.id, "sin_hacer")}
+                  style={{ ...btnS, fontSize: 12, padding: "4px 10px" }}
+                >
+                  Restaurar
+                </button>
               </div>
             ))}
-          </div>
+          </Modal>
         )}
-        {oneOff.length > 0 && (
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 800, color: C.text, letterSpacing: "0.07em", textTransform: "uppercase", marginBottom: 14 }}>○ Tareas puntuales</div>
-            {oneOff.map(t => <TaskCard key={t.id} task={t} />)}
-          </div>
-        )}
-        {visibleTasks.length === 0 && <div style={{ textAlign: "center", color: C.textLight, padding: 48 }}>No hay tareas todavía.</div>}
       </div>
     );
   };

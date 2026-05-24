@@ -1,55 +1,40 @@
-const API = '/api/sheets';
+const { google } = require('googleapis');
 
-export async function getSheet(sheet) {
-  const res = await fetch(`${API}?sheet=${sheet}`);
-  const data = await res.json();
-  return data.values || [];
-}
+const SHEET_ID = process.env.GOOGLE_SPREADSHEET_ID;
 
-export async function appendRow(sheet, data) {
-  await fetch(API, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'append', sheet, data }),
+async function getAuth() {
+  const auth = new google.auth.GoogleAuth({
+    credentials: {
+      client_email: process.env.GOOGLE_CLIENT_EMAIL,
+      private_key: process.env.GOOGLE_PRIVATE_KEY.replace(/\\n/g, '\n'),
+      private_key_id: process.env.GOOGLE_PRIVATE_KEY_ID,
+    },
+    scopes: ['https://www.googleapis.com/auth/spreadsheets'],
   });
+  return auth;
 }
 
-export async function updateRow(sheet, id, data) {
-  await fetch(API, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'update', sheet, id, data }),
-  });
-}
+module.exports = async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') return res.status(200).end();
 
-export async function deleteRow(sheet, id) {
-  await fetch(API, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'delete', sheet, id }),
-  });
-}
+  try {
+    const auth = await getAuth();
+    const sheets = google.sheets({ version: 'v4', auth });
 
-export function clientToRow(c) {
-  return [c.id, c.name, c.sector, c.status, c.since, c.clientType, c.management || '', c.notes || '', c.driveUrl || '', c.manager || ''];
-}
+    if (req.method === 'GET') {
+      const { sheet } = req.query;
+      const r = await sheets.spreadsheets.values.get({
+        spreadsheetId: SHEET_ID,
+        range: sheet,
+      });
+      return res.status(200).json({ values: r.data.values || [] });
+    }
 
-export function rowToClient(r) {
-  return { id: +r[0], name: r[1], sector: r[2], status: r[3], since: r[4], clientType: r[5], management: r[6] || '', notes: r[7] || '', driveUrl: r[8] || '', manager: r[9] || '' };
-}
+    if (req.method === 'POST') {
+      const { action, sheet, data, id } = req.body;
 
-export function taskToRow(t) {
-  return [t.id, t.clientId, t.title, t.assigned, t.taskStatus, t.recurrent ? '1' : '0', t.recurrence || '', t.dueDate || '', t.notes || ''];
-}
-
-export function rowToTask(r) {
-  return { id: +r[0], clientId: +r[1], title: r[2], assigned: r[3], taskStatus: r[4], recurrent: r[5] === '1', recurrence: r[6] || '', dueDate: r[7] || '', notes: r[8] || '' };
-}
-
-export function userToRow(u) {
-  return [u.id, u.username, u.password, u.name, u.role];
-}
-
-export function rowToUser(r) {
-  return { id: +r[0], username: r[1], password: r[2], name: r[3], role: r[4] };
-}
+      if (action === 'append') {
+        await sheets.spreadsheets.values.append(

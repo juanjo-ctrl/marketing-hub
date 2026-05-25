@@ -1,4 +1,4 @@
-const API = '/api/proxy';
+const API = '/api/sheets';
 
 export async function getSheet(sheet) {
   const res = await fetch(`${API}?sheet=${sheet}`, {
@@ -11,8 +11,7 @@ export async function getSheet(sheet) {
 export async function appendRow(sheet, data) {
   await fetch(API, {
     method: 'POST',
-    mode: 'no-cors',
-    headers: { 'Content-Type': 'text/plain' },
+        headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'append', sheet, data }),
   });
 }
@@ -20,8 +19,7 @@ export async function appendRow(sheet, data) {
 export async function updateRow(sheet, id, data) {
   await fetch(API, {
     method: 'POST',
-    mode: 'no-cors',
-    headers: { 'Content-Type': 'text/plain' },
+        headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'update', sheet, id, data }),
   });
 }
@@ -29,8 +27,7 @@ export async function updateRow(sheet, id, data) {
 export async function deleteRow(sheet, id) {
   await fetch(API, {
     method: 'POST',
-    mode: 'no-cors',
-    headers: { 'Content-Type': 'text/plain' },
+        headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'delete', sheet, id }),
   });
 }

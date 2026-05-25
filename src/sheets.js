@@ -39,10 +39,10 @@ export function rowToClient(r) {
   return { id: +r[0], name: r[1], sector: r[2], status: r[3], since: r[4], clientType: r[5], management: r[6] || '', notes: r[7] || '', driveUrl: r[8] || '', manager: r[9] || '' };
 }
 export function taskToRow(t) {
-  return [t.id, t.clientId, t.title, t.assigned, t.taskStatus, t.recurrent ? '1' : '0', t.recurrence || '', t.dueDate || '', t.notes || ''];
+    return [t.id, t.clientId, t.title, t.assigned, t.taskStatus, t.recurrent ? 'Sí' : 'No', t.recurrence || '', t.dueDate || '', t.notes || ''];
 }
 export function rowToTask(r) {
-  return { id: +r[0], clientId: +r[1], title: r[2], assigned: r[3], taskStatus: r[4], recurrent: r[5] === '1', recurrence: r[6] || '', dueDate: r[7] || '', notes: r[8] || '' };
+    return { id: +r[0], clientId: +r[1], title: r[2], assigned: r[3], taskStatus: r[4], recurrent: r[5] === 'Sí', recurrence: r[6] || '', dueDate: r[7] || '', notes: r[8] || '' };
 }
 export function userToRow(u) {
   return [u.id, u.username, u.password, u.name, u.role];
